@@ -9,15 +9,37 @@ import pandas as pd
 from wordcloud import WordCloud
 
 import util.recorder as recorder
+import util.token_parser as token_parser
 
 
-def _split_tokenized_article(line):
-    if isinstance(line, list):
-        return line
-    if line is None or pd.isna(line):
-        return []
+def _setting():
+    setting = {
+        # input
+        'xlsx_name': 'test/input/data.xlsx',
+        'sheet_name': 'preprocessed',                                   # 시트 이름 str 입력
+        'column_name': 'article',                                       # 전처리를 한 문서가 있는 열의 첫번째 행 이름 str 입력
+        # 1번째 행      article (제목 줄)
+        # 2번째 행      키워드,키워드,키워드,키워드 ...
+        # 3번째 행      키워드,키워드,키워드,키워드 ...
+        # 4번째 행      키워드,키워드,키워드,키워드 ...
+        # ...
 
-    return [word for word in str(line).split(',') if word]
+        # output
+        'result_csv_name': 'test/output/frequency_analysis.csv',        # 파일이 이미 존재하면 덮어씀
+        'result_word_cloud_name': 'test/output/word_cloud.png',         # 파일이 이미 존재하면 덮어씀
+        'word_cloud_font': 'font/NanumGothic.ttf',                      # 워드클라우드용 폰트
+        'min_word_count': 50                                            # n회 이하 나타난 단어는 결과에서 제거
+    }
+
+    excel_data = pd.read_excel(setting['xlsx_name'], sheet_name=setting['sheet_name'])[setting['column_name']]
+    tokenized_article_series = excel_data.map(token_parser.parse_tokenized_article)
+    # 0      [키워드, 키워드, 키워드 ...
+    # 1      [키워드, 키워드, 키워드 ...
+    # 2      [키워드, 키워드, 키워드 ...
+    # ...
+    # Name: article, Length: 000, dtype: object
+
+    return setting, tokenized_article_series
 
 
 def _get_available_word_cloud_font(my_font: str = 'font/NanumGothic.ttf'):
@@ -46,36 +68,6 @@ def _get_available_word_cloud_font(my_font: str = 'font/NanumGothic.ttf'):
     return None
 
 
-def _setting():
-    setting = {
-        # input
-        'xlsx_name': 'test/input/data.xlsx',
-        'sheet_name': 'preprocessed',                                   # 시트 이름 str 입력
-        'column_name': 'article',                                       # 전처리를 한 문서가 있는 열의 첫번째 행 이름 str 입력
-        # 1번째 행      article (제목 줄)
-        # 2번째 행      키워드,키워드,키워드,키워드 ...
-        # 3번째 행      키워드,키워드,키워드,키워드 ...
-        # 4번째 행      키워드,키워드,키워드,키워드 ...
-        # ...
-
-        # output
-        'result_csv_name': 'test/output/frequency_analysis.csv',        # 파일이 이미 존재하면 덮어씀
-        'result_word_cloud_name': 'test/output/word_cloud.png',         # 파일이 이미 존재하면 덮어씀
-        'word_cloud_font': 'font/NanumGothic.ttf',                      # 워드클라우드용 폰트
-        'min_word_count': 50                                            # n회 이하 나타난 단어는 결과에서 제거
-    }
-
-    excel_data = pd.read_excel(setting['xlsx_name'], sheet_name=setting['sheet_name'])[setting['column_name']]
-    tokenized_article_series = excel_data.map(_split_tokenized_article)
-    # 0      [키워드, 키워드, 키워드 ...
-    # 1      [키워드, 키워드, 키워드 ...
-    # 2      [키워드, 키워드, 키워드 ...
-    # ...
-    # Name: article, Length: 000, dtype: object
-
-    return setting, tokenized_article_series
-
-
 def count_frequency(tokenized_article_series: pd.Series, min_word_count: int = 50) -> pd.Series:
     """ 단어(토큰)와 빈도수를 내림차순으로 반환
 
@@ -101,7 +93,7 @@ def word_cloud_analysis(csv_location: str, save_graph_to: str = None, my_font: s
         print('-- 빈도분석 결과가 비어 있어 워드클라우드를 생성하지 않습니다.')
         return
 
-    my_dict = dict(zip(df.index, [x for y in df.to_numpy().tolist() for x in y]))
+    my_dict = dict(zip(df.index, df.iloc[:, 0]))
     my_dict = {word: count for word, count in my_dict.items() if pd.notna(word) and pd.notna(count) and count > 0}
     if not my_dict:
         print('-- 워드클라우드에 사용할 단어가 없어 생성하지 않습니다.')
@@ -147,7 +139,7 @@ def frequency_analysis(setting: dict = None, tokenized_article_series: pd.Series
     elif tokenized_article_series is None:
         excel_data = pd.read_excel(setting['xlsx_name'],
                                    sheet_name=setting['sheet_name'])[setting['column_name']]
-        tokenized_article_series = excel_data.map(_split_tokenized_article)
+        tokenized_article_series = excel_data.map(token_parser.parse_tokenized_article)
 
     # frequency analysis
     frequency_result = count_frequency(tokenized_article_series, setting['min_word_count'])
