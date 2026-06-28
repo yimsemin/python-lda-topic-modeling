@@ -17,7 +17,21 @@ import util.token_parser as token_parser
 
 def _setting():
     # input
-    setting = {
+    setting = _default_setting()
+
+    tokenized_article_series = _read_tokenized_article_series(setting)
+    # 0      [키워드, 키워드, 키워드 ...
+    # 1      [키워드, 키워드, 키워드 ...
+    # 2      [키워드, 키워드, 키워드 ...
+    # ...
+    # Name: article, Length: 000, dtype: object
+
+    return setting, tokenized_article_series
+
+
+def _default_setting():
+    # input
+    return {
         'xlsx_name': 'test/input/data.xlsx',
         'sheet_name': 'preprocessed',
         'column_name': 'article',
@@ -36,19 +50,21 @@ def _setting():
         'random_state': 4190
     }
 
-    excel_data = pd.read_excel(setting['xlsx_name'], sheet_name=setting['sheet_name'])[setting['column_name']]
-    tokenized_article_series = excel_data.map(token_parser.parse_tokenized_article)
-    # 0      [키워드, 키워드, 키워드 ...
-    # 1      [키워드, 키워드, 키워드 ...
-    # 2      [키워드, 키워드, 키워드 ...
-    # ...
-    # Name: article, Length: 000, dtype: object
 
-    return setting, tokenized_article_series
+def _read_tokenized_article_series(setting):
+    excel_data = pd.read_excel(setting['xlsx_name'], sheet_name=setting['sheet_name'])[setting['column_name']]
+    return token_parser.parse_tokenized_series(excel_data)
 
 
 def get_corpus_and_dictionary(tokenized_article_series, save_path: str = 'test/output/'):
+    source_series = getattr(tokenized_article_series, 'attrs', {}).get('source_series')
     tokenized_article_series = pd.Series(tokenized_article_series).map(token_parser.parse_tokenized_article)
+    token_parser.log_empty_documents(
+        tokenized_article_series,
+        'LDA 분석 입력',
+        '-- 빈 문서를 포함한 상태로 LDA 분석을 계속 진행합니다.',
+        source_series=source_series
+    )
 
     if save_path is not None:
         recorder.ensure_dir(save_path)
@@ -154,18 +170,44 @@ def save_lda_html(lda_model, corpus, dictionary, save_result_to: str = 'test/out
     # "LDA 시각화 결과를 html파일로 저장
 
     recorder.ensure_parent_dir(save_result_to)
-    output = gensim_vis.prepare(lda_model, corpus, dictionary, doc_topic_dist=None, sort_topics=False, n_jobs=1)
-    # sort_topics=False의 경우 LDA 모델의 토픽 순서와 같음
-    # sort_topics=True의 경우 topic portion이 높은 순으로 정렬됨
-    pyLDAvis.save_html(output, save_result_to)
+    tmp_path = save_result_to + '.tmp'
+
+    def save_with_mds(mds):
+        output = gensim_vis.prepare(lda_model, corpus, dictionary, doc_topic_dist=None,
+                                    sort_topics=False, n_jobs=1, mds=mds)
+        # sort_topics=False의 경우 LDA 모델의 토픽 순서와 같음
+        # sort_topics=True의 경우 topic portion이 높은 순으로 정렬됨
+        try:
+            pyLDAvis.save_html(output, tmp_path)
+            os.replace(tmp_path, save_result_to)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            raise
+
+    try:
+        save_with_mds('pcoa')
+    except TypeError as e:
+        error_message = str(e)
+        if 'complex' not in error_message or 'JSON serializable' not in error_message:
+            raise
+        print('-- LDA 시각화 좌표에 complex 값이 생성되어 mmds 방식으로 다시 저장합니다.')
+        save_with_mds('mmds')
 
 
 def lda_modeling(setting=None, tokenized_article_series=None):
     tqdm.pandas()
 
     # setting
-    if setting is None or tokenized_article_series is None:
-        setting, tokenized_article_series = _setting()
+    if setting is None:
+        setting = _default_setting()
+        print('-- _setting() 기본 설정값을 사용합니다.')
+        if tokenized_article_series is None:
+            print('-- _setting() 기본 입력 데이터를 사용합니다.')
+            tokenized_article_series = _read_tokenized_article_series(setting)
+    elif tokenized_article_series is None:
+        print('-- 전달된 setting의 입력 파일에서 LDA 분석 입력 데이터를 읽습니다.')
+        tokenized_article_series = _read_tokenized_article_series(setting)
 
     corpus, dictionary = get_corpus_and_dictionary(tokenized_article_series, setting['result_dir'])
     iterations, random_state = setting['iterations'], setting['random_state']

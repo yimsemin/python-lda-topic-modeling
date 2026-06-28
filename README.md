@@ -9,8 +9,8 @@
    - `kiwipiepy` 기반 명사화 (커스텀 사전 추가 (예정))
    - `kiwipiepy` 기본 불용어 + 사용자 정의 불용어 제거
      (`test/input/stopwordlist.txt`에 `단어/품사` 형식으로 작성, 품사 생략 시 `NNG`로 처리)
-   - 1글자 단어 제거
    - 적게 등장한 단어 제거
+   - 빈 문서는 삭제하지 않고 pandas index와 원문 일부를 로그로 안내
 
 2. 빈도수 분석 `frequency_analysis.py`
 
@@ -34,7 +34,8 @@
 
    - 각 문서의 토픽 별 θ 값 계산
    - y(θ) = ax(time) + b 의 선형 회귀분석
-   - Hot & Cold 토픽 제시
+   - Hot & Cold 토픽 제시 및 추세 그래프 저장
+   - 시계열 열은 엑셀 날짜 서식, serial date, `YYYYMMDD`, `YYMMDD`, `YYYY-MM-DD`, `YYYY/MM/DD` 형식을 지원하며, 회귀분석에는 첫 날짜로부터의 일 단위 경과값을 사용
 
 ## 2. 실행환경
 
