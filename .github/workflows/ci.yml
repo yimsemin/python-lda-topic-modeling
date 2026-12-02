@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: python -m venv .venv
+      - if: runner.os == 'Windows'
+        run: |
+          .venv/Scripts/python.exe -m pip install -r requirements.txt
+          .venv/Scripts/python.exe -X utf8 -m unittest discover -s test -p smoke_test.py -v
+      - if: runner.os == 'macOS'
+        run: |
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -X utf8 -m unittest discover -s test -p smoke_test.py -v
