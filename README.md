@@ -118,6 +118,15 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 - `results/`에 기존 형식의 CSV·그래프·모델이 생성됩니다. 최종 HTML과 `results/assets/`는 함께 보관하세요. `documents.csv`의 `topic_table_index`를 각 `*_topic_table.csv`의 첫 열과 연결하면 원문 시트와 엑셀 행 번호를 찾을 수 있습니다. 문서 ID는 원본 파일 내용·시트·행을 조합하므로 같은 파일을 그대로 재실행할 때 유지됩니다. `has_tokens=False`인 행은 빈 문서의 위치를 보존하며 토픽 해석과 대표 사례에서 제외하세요.
 - 결과 폴더에는 원문 복사본이 남습니다. 빈 문서 보고서와 `run.log`에도 원문 일부가 포함될 수 있으므로 원문과 같은 접근 범위로 보관하세요.
 
+### 로컬 웹 UI
+
+코드를 수정하지 않고 위 CLI를 브라우저에서 실행할 수 있습니다. 서버는 `127.0.0.1`에서만 열리며 파일을 외부로 보내지 않습니다.
+
+- Windows: `initial_setting.bat` 실행 후 `start.bat`을 실행합니다.
+- macOS: 가상환경을 활성화하고 `python app/server.py`를 실행합니다.
+
+화면에서 XLSX와 불용어 TXT를 올리면 `input/`에 복사됩니다. 같은 이름의 파일은 덮어쓰지 않습니다. 설정을 입력해 시작하면 `output/<결과 폴더 이름>/`에 위 CLI와 같은 결과가 생성됩니다. 분석은 한 번에 하나만 실행하며 로그 확인, 중지, 결과 파일 열기를 지원합니다. 종료는 터미널에서 `Ctrl+C`입니다. Hot/Cold 시계열 분석은 아직 지원하지 않습니다.
+
 토픽 수 탐색은 지표와 빈도를 확인하는 단계입니다. 여러 후보를 깊게 비교하려면 후보별로 `--topics`를 실행하고 대표 문서를 읽어 보세요. 날짜별 Hot/Cold 분석은 `run_analysis.py`의 `tasks=[5]`를 사용합니다. 날짜와 토픽 비중의 관계는 기간별 표본 구성과 반복 관측의 영향을 받을 수 있습니다.
 
 ## 4. 권장 사용자 워크플로우
@@ -175,6 +184,7 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 | --- | --- | --- |
 | `run_analysis.py` | 통합 실행 파일 | 선택한 task 번호에 따라 아래 산출물 생성 |
 | `run_analysis_local.py` | 원본을 보존하는 탐색·모델링 CLI | 작업용 XLSX, 실행 기록, 원문 행 매핑, 분석 결과 |
+| `app/server.py`, `start.bat` | 위 CLI를 실행하는 로컬 웹 UI | `input/` 업로드, `output/` 결과 |
 | `preprocessing.py` | 명사 추출, 불용어 제거, 저빈도 단어 제거 | 엑셀 `preprocessed` 시트, `preprocessing_empty_documents.csv` |
 | `frequency_analysis.py` | 전처리 결과의 단어 빈도 확인 | `frequency_analysis.csv`, `word_cloud.png` |
 | `lda_explore_topic_number.py` | 토픽 수 후보별 모델 생성과 지표 계산 | `lda__explore_topic_number.csv`, 지표 그래프, k별 HTML/CSV |
