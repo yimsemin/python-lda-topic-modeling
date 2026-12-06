@@ -1,0 +1,71 @@
+#!/bin/sh
+# 보호 브랜치에 직접 커밋하면, 비밀값으로 보이는 파일·문자열이 staged에 있으면, 작성자·커미터가 AI 계정이면, 그리고 noreply 이메일이 요구되는 프로젝트에서 다른 이메일이면 커밋을 막는다. Node 등 런타임이 필요 없다.
+# 오탐이면 해당 줄·파일을 고치거나 사용자에게 알린다. 우회(--no-verify)는 사용자만 결정한다.
+# 활성화: git config core.hooksPath .githooks
+
+# 이 프로젝트가 noreply 이메일을 요구하도록 설정된 경우(ysm.requireNoreply=true)에만 검사한다.
+if [ "$(git config --get ysm.requireNoreply)" = "true" ]; then
+  email="$(git config user.email)"
+  case "$email" in
+    *@users.noreply.github.com) ;;
+    *)
+      echo "커밋 이메일이 GitHub noreply 주소가 아니다: '$email'" >&2
+      echo "이 프로젝트에서만 바꾼다: git config --local user.email <id>+<계정>@users.noreply.github.com" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+# 이름이 같은 사람도 있으므로 AI 계정 이메일만 차단하고 표시 이름은 경고한다.
+ai_bots='claude(-code)?|chatgpt|codex|copilot(-swe-agent)?|cursor(agent|-agent)?|gemini(-code-assist)?'
+ai_email="noreply@(anthropic|openai)\.com|([0-9]+\+)?(($ai_bots)\[bot\]|codex|copilot|cursoragent)@users\.noreply\.github\.com"
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  ident="$(git var "$who" 2>/dev/null)" || continue
+  if printf '%s' "$ident" | grep -qiE "<($ai_email)>"; then
+    echo "작성자 또는 커미터 이메일이 AI 계정 주소입니다." >&2
+    echo "본인 이름과 이메일로 바꾼다: git config --local user.name <이름>, git config --local user.email <이메일>" >&2
+    exit 1
+  fi
+  if printf '%s' "$ident" | grep -qiE '^(claude|claude code|codex|copilot|chatgpt|cursor agent) <'; then
+    echo "작성자 또는 커미터의 표시 이름이 AI 도구 이름과 같습니다. 사용하는 이름이 맞는지 확인하세요." >&2
+  fi
+done
+
+# 보호 브랜치(main·master·develop)에는 직접 커밋하지 않는다. 첫 커밋은 허용한다.
+# main 직행은 AGENTS.md에 `<!-- ysm:direct-main -->` 줄이 있는 프로젝트만 허용한다(develop은 예외 없음).
+branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+case "$branch" in
+  main|master|develop)
+    if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+      root="$(git rev-parse --show-toplevel)"
+      if [ "$branch" != "main" ] || ! grep -qs '^<!-- ysm:direct-main -->' "$root/AGENTS.md"; then
+        echo "보호 브랜치 '$branch'에는 직접 커밋할 수 없다." >&2
+        echo "작업 브랜치를 만든다: git switch -c <feat|fix|docs|chore|ci>/<kebab-case>" >&2
+        exit 1
+      fi
+    fi
+    ;;
+esac
+
+# 검사할 변경을 읽지 못하면 통과시키지 않는다.
+unreadable() { echo "staged 변경을 읽지 못해 비밀값을 검사할 수 없다. 커밋하지 않는다." >&2; exit 1; }
+files="$(git diff --cached --name-only --diff-filter=ACMR)" || unreadable
+bad_files="$(printf '%s\n' "$files" | grep -E '(^|/)(\.env(\..+)?|id_rsa|id_ed25519|[^/]+\.(pem|key|p12|pfx))$' | grep -vE '\.env\.(example|sample)$')"
+if [ -n "$bad_files" ]; then
+  echo "비밀 파일로 보이는 파일은 커밋할 수 없다:" >&2
+  printf '  %s\n' $bad_files >&2
+  echo "필요하면 .gitignore에 추가하고, 예시는 값 없는 .env.example로 둔다." >&2
+  exit 1
+fi
+
+pattern='(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+# 텍스트 변환기(예: Git for Windows의 PDF 변환)가 실패하면 diff 전체가 멈추므로 쓰지 않는다.
+changes="$(git diff --cached -U0 --no-color --no-ext-diff --no-textconv)" || unreadable
+hits="$(printf '%s\n' "$changes" | grep -aE '^\+[^+]' | grep -aE "$pattern")"
+if [ -n "$hits" ]; then
+  echo "비밀값으로 보이는 문자열이 staged 변경에 있다. 커밋하지 않는다:" >&2
+  printf '%s\n' "$hits" | cut -c1-80 >&2
+  exit 1
+fi
+
+exit 0
