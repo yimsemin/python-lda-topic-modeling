@@ -1,0 +1,47 @@
+import json
+from pathlib import Path
+import sys
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'app'))
+import server  # noqa: E402
+
+
+class WebSmokeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.http = ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
+        threading.Thread(target=cls.http.serve_forever, daemon=True).start()
+        cls.base = f'http://127.0.0.1:{cls.http.server_port}'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.http.server_close()
+
+    def request(self, path, data=None, headers=None):
+        request = Request(self.base + path, data=data, headers=headers or {})
+        try:
+            with urlopen(request) as response:
+                return response.status, response.read()
+        except HTTPError as error:
+            return error.code, error.read()
+
+    def test_pages_and_rejections(self):
+        self.assertEqual(self.request('/')[0], 200)
+        self.assertEqual(self.request('/api/files', headers={'Host': 'example.com'})[0], 403)
+        self.assertEqual(self.request('/output/../README.md')[0], 404)
+        # 형식이 단순 요청인 POST와 잘못된 실행 이름은 거절한다.
+        self.assertEqual(self.request('/api/runs', b'{}', {'Content-Type': 'text/plain'})[0], 404)
+        status, body = self.request('/api/runs', json.dumps({'name': '../x'}).encode(),
+                                    {'Content-Type': 'application/json'})
+        self.assertEqual(status, 400)
+        self.assertIn('error', json.loads(body))
+
+
+if __name__ == '__main__':
+    unittest.main()

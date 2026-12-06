@@ -3,7 +3,7 @@
 한국어 토픽모델링(Topic Modeling)을 위한 Python 코드입니다. 모델링에는 [Gensim](https://github.com/RaRe-Technologies/gensim)을, 한국어 텍스트 처리에는 [kiwipiepy](https://github.com/bab2min/kiwipiepy)를 사용합니다.
 또한 워드클라우드 한글 렌더링을 위해 `font/NanumGothic.ttf`를 포함하며, 라이선스 전문은 `font/OFL.txt`를 참조합니다.
 
-`run_analysis.py`의 `_setting()`만 수정하여 실행할 수 있습니다.
+`run_analysis.py`의 `_setting()`으로 실행을 설정할 수 있습니다. 한국어 XLSX의 주제를 탐색하고 입력을 보존하려면 [로컬 CLI](#원본을-보존하는-로컬-cli)를 사용하세요.
 
 ## 1. 실행환경
 
@@ -103,6 +103,32 @@ python run_analysis.py
 python run_analysis.py
 ```
 
+### 원본을 보존하는 로컬 CLI
+
+가상환경을 활성화한 뒤 아래 두 명령을 순서대로 실행하세요. 첫 명령으로 빈도와 토픽 수 후보별 지표를 비교하고, 두 번째 명령의 `--topics`에 검토해서 고른 값을 넣습니다. 예제에서는 후보 3·4개 중 3개를 지정합니다.
+
+```sh
+python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input/stopwordlist.txt --output output/sample-explore --explore 3 4
+python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input/stopwordlist.txt --output output/sample-fit --topics 3
+```
+
+- 첫 원문 시트와 `article` 열이 기본값입니다. `--sheet`와 `--text-column`으로 바꿀 수 있습니다. `--stopwords`를 생략하면 Kiwi 기본 불용어를 사용합니다. 빈 행이 많거나 문서가 짧으면 `--min-word-count`와 불용어를 조정해 새 폴더에서 재실행하세요.
+- `--topics`는 기본적으로 시드 4190과 4191로 모델 두 개를 생성합니다. `--seed`, `--repeat`으로 조정합니다. 토픽 번호는 시드마다 달라질 수 있으므로, 상위 단어와 대표 문서가 비슷한 토픽끼리 비교합니다.
+- `working.xlsx`에 전처리 시트가 추가됩니다. `run.json`은 입력·불용어의 SHA-256, 실행 설정·코드·의존성 및 상태를 기록합니다. 실행마다 사전·코퍼스·모델을 새로 만듭니다. 결과 폴더가 이미 있으면 실행을 거절합니다. `failed`나 `running` 상태가 남으면 로그를 확인하고 새 폴더에서 재시도하세요.
+- `results/`에 기존 형식의 CSV·그래프·모델이 생성됩니다. 최종 HTML과 `results/assets/`는 함께 보관하세요. `documents.csv`의 `topic_table_index`를 각 `*_topic_table.csv`의 첫 열과 연결하면 원문 시트와 엑셀 행 번호를 찾을 수 있습니다. 문서 ID는 원본 파일 내용·시트·행을 조합하므로 같은 파일을 그대로 재실행할 때 유지됩니다. `has_tokens=False`인 행은 빈 문서의 위치를 보존하며 토픽 해석과 대표 사례에서 제외하세요.
+- 결과 폴더에는 원문 복사본이 남습니다. 빈 문서 보고서와 `run.log`에도 원문 일부가 포함될 수 있으므로 원문과 같은 접근 범위로 보관하세요.
+
+### 로컬 웹 UI
+
+코드를 수정하지 않고 위 CLI를 브라우저에서 실행할 수 있습니다. 서버는 `127.0.0.1`에서만 열리며 파일을 외부로 보내지 않습니다.
+
+- Windows: `initial_setting.bat` 실행 후 `start.bat`을 실행합니다.
+- macOS: 가상환경을 활성화하고 `python app/server.py`를 실행합니다.
+
+화면에서 XLSX와 불용어 TXT를 올리면 `input/`에 복사됩니다. 같은 이름의 파일은 덮어쓰지 않습니다. 설정을 입력해 시작하면 `output/<결과 폴더 이름>/`에 위 CLI와 같은 결과가 생성됩니다. 분석은 한 번에 하나만 실행하며 로그 확인, 중지, 결과 파일 열기를 지원합니다. 종료는 터미널에서 `Ctrl+C`입니다. Hot/Cold 시계열 분석은 아직 지원하지 않습니다.
+
+토픽 수 탐색은 지표와 빈도를 확인하는 단계입니다. 여러 후보를 깊게 비교하려면 후보별로 `--topics`를 실행하고 대표 문서를 읽어 보세요. 날짜별 Hot/Cold 분석은 `run_analysis.py`의 `tasks=[5]`를 사용합니다. 날짜와 토픽 비중의 관계는 기간별 표본 구성과 반복 관측의 영향을 받을 수 있습니다.
+
 ## 4. 권장 사용자 워크플로우
 
 1. 원문 엑셀 파일을 준비합니다.
@@ -137,7 +163,7 @@ python run_analysis.py
    - `save_explore_topic_detail=True`이면 각 k별 토픽 키워드 CSV와 문서별 토픽 분포 CSV도 저장합니다.
 
 7. 사람이 최종 토픽 수를 선택합니다.
-   - perplexity는 낮을수록, coherence는 높을수록 참고 가치가 있습니다.
+   - `Perplexity` CSV 열에는 Gensim의 `log_perplexity` 반환값인 토큰당 로그 가능도 하한을 저장합니다. 같은 학습 코퍼스에서 하한이 클수록 변환값 `2 ** (-하한)`은 작아집니다. 이 값과 `c_v` coherence는 학습 코퍼스 안에서 후보를 비교할 때 참고합니다. [Gensim API](https://radimrehurek.com/gensim/models/ldamodel.html#gensim.models.ldamodel.LdaModel.log_perplexity).
    - 지표만으로 결정하지 말고 k별 HTML, 토픽 키워드 CSV, 문서별 토픽 분포 CSV를 함께 봅니다.
    - 주요 키워드가 여러 토픽에 과도하게 중복되지 않는지, 특정 주제가 지나치게 쪼개지거나 뭉개지지 않는지, 토픽별 해석이 가능한지를 기준으로 선택합니다.
 
@@ -157,6 +183,8 @@ python run_analysis.py
 | 파일 | 역할 | 주요 산출물 |
 | --- | --- | --- |
 | `run_analysis.py` | 통합 실행 파일 | 선택한 task 번호에 따라 아래 산출물 생성 |
+| `run_analysis_local.py` | 원본을 보존하는 탐색·모델링 CLI | 작업용 XLSX, 실행 기록, 원문 행 매핑, 분석 결과 |
+| `app/server.py`, `start.bat` | 위 CLI를 실행하는 로컬 웹 UI | `input/` 업로드, `output/` 결과 |
 | `preprocessing.py` | 명사 추출, 불용어 제거, 저빈도 단어 제거 | 엑셀 `preprocessed` 시트, `preprocessing_empty_documents.csv` |
 | `frequency_analysis.py` | 전처리 결과의 단어 빈도 확인 | `frequency_analysis.csv`, `word_cloud.png` |
 | `lda_explore_topic_number.py` | 토픽 수 후보별 모델 생성과 지표 계산 | `lda__explore_topic_number.csv`, 지표 그래프, k별 HTML/CSV |
@@ -181,10 +209,10 @@ python run_analysis.py
 
 ## 8. 설치 확인과 테스트
 
-설치가 끝나면 샘플 데이터 4건으로 전처리와 LDA 모델 생성을 확인하는 스모크 테스트를 실행할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
+설치가 끝나면 전처리와 모델 생성, 로컬 CLI의 원본 보존·문서 매핑·실패 후 재시도를 스모크 테스트로 확인할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
 
 ```bash
-python -m unittest discover -s test -p smoke_test.py -v
+python -m unittest discover -s test -p "smoke*.py" -v
 ```
 
 이 테스트는 GitHub Actions에서 Windows와 macOS에 대해 PR마다 실행됩니다.

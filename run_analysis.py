@@ -134,6 +134,7 @@ def _lda_setting(setting):
         "reuse_saved_model": setting["reuse_saved_model"],
         "num_topics": setting["num_topics"],
         "task_repeat": setting["task_repeat"],
+        "html_options": setting.get("html_options"),
         "iterations": setting["iterations"],
         "random_state": setting["random_state"],
     }

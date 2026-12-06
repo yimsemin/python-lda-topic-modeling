@@ -1,6 +1,6 @@
 # Local Web Distribution
 
-이 문서는 아직 구현하지 않은 Windows용 로컬 웹 배포 계획이다. 현재 저장소에는 아래의 `start.bat`과 `app/`이 없으며, 현재 사용법은 `README.md`를 기준으로 한다.
+이 문서는 Windows용 로컬 웹 배포 계획이다. `start.bat`과 `app/`의 최소 구현(CLI 실행·로그·중지·결과 열기)은 들어갔고 사용법은 `README.md`를 기준으로 한다. 아래 "구현 전 확인"의 Windows 실제 동작과 프로젝트 폴더 밖 생성물 점검, `.runtime/logs`, Hot/Cold 지원은 아직 확인·구현하지 않았다.
 
 ## 목적
 
