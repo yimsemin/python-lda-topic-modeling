@@ -23,10 +23,10 @@ GitHub ZIP을 다운로드해 압축을 푼 뒤 해당 폴더로 이동합니다
 cd ~/Downloads/python-lda-topic-modeling
 ```
 
-가상환경을 설정합니다. 필요한 Python 버전은 `.python-version`에서 확인합니다.
+가상환경을 설정합니다. 필요한 Python 버전은 `.python-version`에서 확인합니다. 현재는 Python 3.13이며, 3.14 이상에서는 `gensim`이 제공하는 설치 파일이 없어 설치되지 않습니다. `python3.13`이 없다면 [python.org](https://www.python.org/downloads/)에서 설치합니다.
 
 ```bash
-python -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
@@ -178,3 +178,13 @@ python run_analysis.py
 샘플로 제공되는 테스트 데이터(`test/input/data.xlsx`)는 AI로 생성한 가상의 B2B SaaS 기업 재직자 1:1 반구조화 면담 응답 140건입니다. 면담 내용은 조직개편, 성과평가, 핵심 인력 이탈 시나리오를 중심으로 구성했으며, 원본 생성 지침과 토픽 사전은 [doc/TEST_DATA_GENERATION_SCENARIO.md](doc/TEST_DATA_GENERATION_SCENARIO.md), 데이터 기술통계는 [doc/TEST_DATA_DESCRIPTIVE_STATISTICS.md](doc/TEST_DATA_DESCRIPTIVE_STATISTICS.md)를 참조합니다.
 
 데이터 생성은 ChatGPT를 통해 2026년 6월 30일에 수행했으며, 한 번에 일괄 생성하지 않고 단계적으로 진행했습니다. 첫째, 시나리오와 토픽 사전을 기준으로 면담일, 부서, 직급, 근속연수, 주 토픽, 보조 토픽, 본문을 가진 응답 초안을 만들었습니다. 둘째, 초안별로 월별 사건과의 정합성, 부서·직급별 관점, 토픽 중심성, 문체 자연성, 응답 간 반복성을 검토했습니다. 셋째, 검토 결과를 바탕으로 긍정·중립·부정 경험, 간접 관찰, 모호한 감정, 덜 정돈된 발화, 회의·메신저·고객 통화·평가 면담 같은 구체적 업무 장면을 보강했습니다. 넷째, 누적된 데이터셋 전체에서 중복·근접 중복, 날짜와 사건 월의 충돌, 메타데이터와 본문의 불일치, 날짜 형식과 보조 토픽 구분자의 일관성을 점검했습니다.
+
+## 8. 설치 확인과 테스트
+
+설치가 끝나면 샘플 데이터 4건으로 전처리와 LDA 모델 생성을 확인하는 스모크 테스트를 실행할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
+
+```bash
+python -m unittest discover -s test -p smoke_test.py -v
+```
+
+이 테스트는 GitHub Actions에서 Windows와 macOS에 대해 PR마다 실행됩니다.
