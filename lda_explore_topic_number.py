@@ -60,18 +60,7 @@ def _ensure_topic_number_list(setting):
 
 
 def get_perplexity(lda_model, corpus):
-    """ 입력된 LDA 모델의 복잡도(perplexity)를 계산
-
-    낮을수록 좋으나 토픽 갯수가 많아지면 낮아지는 경향을 보임
-    급격하게 낮아지는 구간을 보는 것도 방법
-
-    Args:
-        lda_model: LDA 모델
-        corpus: 말뭉치
-
-    Returns:
-        (float) perplexity 값
-    """
+    """Gensim의 토큰당 로그 가능도 하한을 반환한다. 함수명은 기존 호출과 호환된다."""
     return lda_model.log_perplexity(corpus)
 
 
@@ -262,7 +251,8 @@ def lda_explore_topic_number(setting: dict = None, tokenized_article_series: pd.
     # save_to_graph
     perplexity_list = values_df['perplexity'].tolist()
     draw_plot(perplexity_list, setting['topic_number_list'][0], setting['topic_number_list'][-1],
-              'Number of topics', 'Perplexity', os.path.join(setting['result_dir'], 'lda__perplexity_value.png'),
+              'Number of topics', 'Log likelihood bound per token',
+              os.path.join(setting['result_dir'], 'lda__perplexity_value.png'),
               setting['topic_number_list'])
 
     coherence_list = values_df['coherence'].tolist()

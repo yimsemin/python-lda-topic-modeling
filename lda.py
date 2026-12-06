@@ -162,7 +162,7 @@ def get_topic_distribution_for_each_doc(lda_model, corpus):
 
 
 def save_lda_html(lda_model, corpus, dictionary, save_result_to: str = 'test/output/lda_output.html',
-                  note_messages: list = None):
+                  note_messages: list = None, *, html_options: dict = None):
     # "LDA 시각화 결과를 html파일로 저장
 
     recorder.ensure_parent_dir(save_result_to)
@@ -175,7 +175,7 @@ def save_lda_html(lda_model, corpus, dictionary, save_result_to: str = 'test/out
         # sort_topics=True의 경우 topic portion이 높은 순으로 정렬됨
         try:
             with open(tmp_path, 'w', encoding='utf-8') as file:
-                pyLDAvis.save_html(output, file)
+                pyLDAvis.save_html(output, file, **(html_options or {}))
             os.replace(tmp_path, save_result_to)
         except Exception:
             if os.path.exists(tmp_path):
@@ -226,6 +226,7 @@ def lda_modeling(setting=None, tokenized_article_series=None):
     reused_model_names = []
     renamed_model_names = []
     html_note_messages = []
+    html_options = setting.get('html_options')
     for task_index in tqdm(range(setting['task_repeat']), desc='LDA 모델 생성', unit='model'):
         i = setting['num_topics']
         model_name = get_lda_model_name(i, random_state)
@@ -250,7 +251,7 @@ def lda_modeling(setting=None, tokenized_article_series=None):
 
         save_topics_csv(lda_model, i, os.path.join(setting['result_dir'], f'{model_name}.csv'))
         save_lda_html(lda_model, corpus, dictionary, os.path.join(setting['result_dir'], f'{model_name}.html'),
-                      html_note_messages)
+                      html_note_messages, html_options=html_options)
 
         topic_table = get_topic_distribution_for_each_doc(lda_model, corpus)
         topic_table_path = os.path.join(setting['result_dir'], f'{model_name}_topic_table.csv')
