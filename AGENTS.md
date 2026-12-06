@@ -41,6 +41,8 @@
 ## 검증
 
 - 별도 지시가 없으면 변경 범위에 맞춘 최소 검증만 수행한다.
+- 스모크 테스트는 `.venv/bin/python -m unittest discover -s test -p smoke_test.py`(Windows는 `.venv\Scripts\python.exe`)로 실행한다. 의존성을 올렸을 때는 `test/input/`의 샘플로 `run_analysis.py` 전체 작업(1~5)을 임시 폴더에서 실행해 확인한다.
+- Python은 `gensim`의 설치 파일이 지원하는 3.13을 쓴다. `gensim`이 3.14 이상을 지원하면 `.python-version`과 CI를 함께 올린다.
 - 긴 전체 파이프라인 실행은 사용자가 직접 확인할 수 있도록 남기고, AI는 문법 확인이나 좁은 범위의 스모크 테스트를 우선한다.
 - 실행하지 못했거나 확인하지 못한 부분은 완료 보고에 적는다.
 
