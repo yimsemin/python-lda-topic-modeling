@@ -1,0 +1,52 @@
+#!/bin/sh
+# 1) 커밋 메시지에서 AI 생성 표식, co-author 트레일러, AI 세션 링크 트레일러를 제거한다.
+# 2) 제목 형식(`type(scope): 요약`, 72자 이내, 마침표 없음)을 검사한다.
+# 권고가 아니라 하드 게이트다. commit -m / 에디터 / amend / cherry-pick 등
+# 모든 경로에서 실행된다(--no-verify 로만 우회). 줄 전체가 표식일 때만 지우고,
+# 본문에서 문자열을 예시로 언급하는 줄은 건드리지 않는다. Node 등 런타임이 필요 없다.
+# 활성화: git config core.hooksPath .githooks
+msg_file="$1"
+[ -f "$msg_file" ] || exit 0
+tmp="$(mktemp)" || exit 1
+trap 'rm -f "$tmp"' EXIT
+products='claude( code)?|anthropic|openai|chatgpt|codex|(github )?copilot|cursor( agent)?|gemini( cli| code assist)?'
+bots='claude(-code)?|chatgpt|codex|copilot(-swe-agent)?|cursor(agent|-agent)?|gemini(-code-assist)?'
+bot_email="noreply@(anthropic|openai)\\.com|([0-9]+\\+)?(($bots)\\[bot\\]|codex|copilot|cursoragent)@users\\.noreply\\.github\\.com"
+bot_credit="($bots)\\[bot\\]([[:space:]]+<[^>]+>)?|[^<]*<($bot_email)>|($bot_email)"
+product_credit="($products)|\\[($products)\\]\\(https://[^)[:space:]]+\\)"
+title_prefix='^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9._-]+\))?!?: '
+without_markers() {
+  grep -vaiE \
+  -e "^[[:space:]]*co-authored-by:[[:space:]]*($bot_credit)[[:space:]]*$" \
+  -e "^[[:space:]]*(assisted|authored|generated)-by:[[:space:]]*($bot_credit|$product_credit)[.!]?[[:space:]]*$" \
+  -e "^[[:space:]]*(🤖[[:space:]]*)?generated (with|by) ($product_credit)[.!]?[[:space:]]*$" \
+  -e '^[[:space:]]*claude-session:' \
+  "$@"
+}
+original_title="$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')"
+title_summary="$(printf '%s\n' "$original_title" | sed -E "s/$title_prefix//")"
+if [ "$title_summary" != "$original_title" ] && ! printf '%s\n' "$title_summary" | without_markers >/dev/null; then
+  echo "커밋 제목에서 AI 표식을 제거하세요." >&2
+  exit 1
+fi
+without_markers "$msg_file" > "$tmp" || [ "$?" = 1 ] || exit 1
+awk '
+  { lines[NR] = $0 }
+  END {
+    last = NR
+    while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
+    for (i = 1; i <= last; i++) print lines[i]
+  }
+' "$tmp" > "$msg_file" || exit 1
+
+subject="$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')"
+[ -n "$subject" ] || exit 0
+printf '%s' "$subject" | grep -qE '^(Merge |Revert "|(fixup|squash|amend)! )' && exit 0
+
+fail() { echo "커밋 제목 형식 오류: $1" >&2; echo "  제목: $subject" >&2; echo "  형식: <type>(<선택 scope>): <요약>  예) feat(login): 로그인 화면 추가" >&2; exit 1; }
+printf '%s' "$subject" | grep -qE "${title_prefix}[^[:space:]]" \
+  || fail "type 접두어가 필요하다 (feat fix perf refactor docs test build ci chore style revert)"
+len="$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | LC_ALL=C wc -c | tr -d ' ')"
+[ "$len" -le 72 ] || fail "제목은 72자 이내여야 한다(현재 ${len}자)"
+printf '%s' "$subject" | grep -qE '(\.|。)$' && fail "제목 끝에 마침표를 찍지 않는다"
+exit 0
