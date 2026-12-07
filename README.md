@@ -3,6 +3,8 @@
 한국어 토픽모델링(Topic Modeling)을 위한 Python 코드입니다. 모델링에는 [Gensim](https://github.com/RaRe-Technologies/gensim)을, 한국어 텍스트 처리에는 [kiwipiepy](https://github.com/bab2min/kiwipiepy)를 사용합니다.
 또한 워드클라우드 한글 렌더링을 위해 `font/NanumGothic.ttf`를 포함하며, 라이선스 전문은 `font/OFL.txt`를 참조합니다.
 
+코드는 [MIT 라이선스](LICENSE)를 따릅니다. 글꼴과 설치되는 패키지에는 각자의 라이선스가 적용됩니다.
+
 `run_analysis.py`의 `_setting()`으로 실행을 설정할 수 있습니다. 한국어 XLSX의 주제를 탐색하고 입력을 보존하려면 [로컬 CLI](#원본을-보존하는-로컬-cli)를 사용하세요.
 
 ## 1. 실행환경
