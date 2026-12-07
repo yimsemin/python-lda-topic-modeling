@@ -211,6 +211,12 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 
 ## 8. 설치 확인과 테스트
 
+`requirements.in`에는 직접 사용하는 패키지를, `requirements.txt`에는 하위 패키지까지 고정한 전체 목록을 둡니다. 설치에는 `requirements.txt`를 사용합니다. `requirements.in`을 바꿨다면 [uv](https://docs.astral.sh/uv/)로 다시 생성합니다.
+
+```bash
+uv pip compile requirements.in --universal --python-version 3.13 --no-annotate -o requirements.txt
+```
+
 설치가 끝나면 전처리와 모델 생성, 로컬 CLI의 원본 보존·문서 매핑·실패 후 재시도를 스모크 테스트로 확인할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
 
 ```bash
