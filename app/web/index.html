@@ -50,6 +50,10 @@
   <div><label for="topics" id="topics-label">비교할 토픽 수 후보 (쉼표로 구분)</label><input id="topics" type="text" value="3, 4, 5"></div>
   <div id="repeat-box" hidden><label for="repeat">모델 반복 횟수</label><input id="repeat" type="number" min="1" value="2"></div>
 </div>
+<div id="date-box" hidden>
+  <label for="date_column">날짜 열 이름 (선택)</label><input id="date_column" type="text" placeholder="예: date">
+  <span class="hint">입력하면 모델별로 토픽 증감(Hot/Cold)을 함께 분석합니다.</span>
+</div>
 <label for="name">결과 폴더 이름</label>
 <input id="name" type="text" placeholder="예: sample-explore">
 <span class="hint">output/ 아래 새 폴더로 만들어지며, 같은 이름이 있으면 실행하지 않습니다.</span>
@@ -134,6 +138,7 @@ async function loadLog() {
 $('mode').onchange = () => {
   const explore = $('mode').value === 'explore';
   $('repeat-box').hidden = explore;
+  $('date-box').hidden = explore;
   $('topics-label').textContent = explore ? '비교할 토픽 수 후보 (쉼표로 구분)' : '최종 모델의 토픽 수';
   $('topics').value = explore ? '3, 4, 5' : '3';
 };
@@ -159,6 +164,7 @@ $('start').onclick = async () => {
       sheet: $('sheet').value.trim(), text_column: $('text_column').value.trim(),
       min_word_count: Number($('min_word_count').value), seed: Number($('seed').value),
       mode: $('mode').value, topics: explore ? topics : topics[0], repeat: Number($('repeat').value),
+      date_column: $('date_column').value.trim(),
     });
     selected = result.name;
     await loadRuns(); await loadLog();

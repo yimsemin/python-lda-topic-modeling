@@ -40,7 +40,7 @@ class LocalAnalysisSmokeTest(unittest.TestCase):
         fit = self.workspace / 'fit'
         stopwords = ('--stopwords', str(SAMPLE / 'stopwordlist.txt'))
         self.run_local(source, explore, *stopwords, '--explore', '3', '4')
-        self.run_local(source, fit, *stopwords, '--topics', '3')
+        self.run_local(source, fit, *stopwords, '--topics', '3', '--date-column', 'date')
         self.assertEqual(source.read_bytes(), original)
 
         for output in (explore, fit):
@@ -63,6 +63,10 @@ class LocalAnalysisSmokeTest(unittest.TestCase):
             prefix = fit / 'results' / f'lda_k_3_rd_{seed}'
             table = pd.read_csv(prefix.with_name(prefix.name + '_topic_table.csv'), index_col=0)
             self.assertEqual(table.index.tolist(), mapping['topic_table_index'].tolist())
+            trend = pd.read_csv(prefix / 'hot_and_cold.csv')
+            self.assertEqual(trend['y'].tolist(), ['topic0', 'topic1', 'topic2'])
+            self.assertEqual(len(pd.read_csv(prefix / 'time_and_theta.csv')), 140)
+            self.assertTrue((prefix / 'hot_and_cold.png').is_file())
             html = prefix.with_suffix('.html').read_text(encoding='utf-8')
             self.assertNotIn('https://', html)
             for name in ('d3.v5.min.js', 'ldavis.v3.0.0.js', 'ldavis.v1.0.0.css'):
@@ -83,12 +87,14 @@ class LocalAnalysisSmokeTest(unittest.TestCase):
         self.assertFalse((failed / 'results' / 'model').exists())
         previous_manifest = (failed / 'run.json').read_bytes()
 
-        pd.DataFrame({'article': ['납기 지연 배송', None, '결제 오류 환불', '결제 승인 배송']}).to_excel(
+        pd.DataFrame({'article': ['납기 지연 배송', None, '결제 오류 환불', '결제 승인 배송'],
+                      'date': [20260701, 20260702, 20260801, 20260901]}).to_excel(
             source, sheet_name='preprocessed', index=False,
         )
         self.run_local(source, failed, '--topics', '2', expected_code=2)
         self.assertEqual((failed / 'run.json').read_bytes(), previous_manifest)
-        self.run_local(source, retried, '--topics', '2', '--repeat', '1', '--min-word-count', '0')
+        self.run_local(source, retried, '--topics', '2', '--repeat', '1', '--min-word-count', '0',
+                       '--date-column', 'date')
         retry = self.read_manifest(retried)
         self.assertEqual(retry['status'], 'succeeded')
         self.assertNotEqual(retry['input_sha256'], failure['input_sha256'])
@@ -98,6 +104,8 @@ class LocalAnalysisSmokeTest(unittest.TestCase):
         mapping = pd.read_csv(retried / 'documents.csv')
         self.assertEqual(mapping['excel_row'].tolist(), [2, 3, 4, 5])
         self.assertEqual(mapping['has_tokens'].tolist(), [True, False, True, True])
+        theta = pd.read_csv(retried / 'results' / 'lda_k_2_rd_4190' / 'time_and_theta.csv')
+        self.assertEqual(theta['date'].isna().tolist(), [False, True, False, False])
 
 
 if __name__ == '__main__':

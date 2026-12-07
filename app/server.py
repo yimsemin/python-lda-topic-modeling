@@ -89,6 +89,8 @@ def start_run(options):
             command += ['--explore', *(str(int(k)) for k in options['topics'])]
         elif options.get('mode') == 'topics':
             command += ['--topics', str(int(options['topics'])), '--repeat', str(int(options.get('repeat', 2)))]
+            if options.get('date_column'):
+                command += ['--date-column', str(options['date_column'])]
         else:
             return HTTPStatus.BAD_REQUEST, '실행 방식을 선택하세요.'
     except (KeyError, TypeError, ValueError):
