@@ -19,6 +19,7 @@ OUTPUT = ROOT / 'output'
 HOST = '127.0.0.1'
 NAME = re.compile(r'[\w-]{1,60}')  # 결과 폴더 이름. 경로 구분자와 공백을 허용하지 않는다.
 MAX_UPLOAD = 200 * 1024 * 1024
+UNREADABLE = 'XLSX를 읽을 수 없습니다. 암호를 풀고 엑셀에서 .xlsx로 다시 저장해 주세요.'
 
 lock = threading.Lock()
 current = {'name': None, 'process': None}
@@ -51,6 +52,29 @@ def list_files():
     }
 
 
+def list_sheets(path):
+    """화면의 선택 목록에 쓸 시트 이름과 첫 행의 열 이름."""
+    from openpyxl import load_workbook
+
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        return [{'name': sheet.title,
+                 'columns': [v for v in next(sheet.iter_rows(max_row=1, values_only=True), ())
+                             if isinstance(v, str)]}
+                for sheet in book.worksheets]
+    finally:
+        book.close()
+
+
+def failure_reason(run):
+    try:
+        text = (run / 'run.log').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    found = re.findall(r'^(?:[\w.]*(?:Error|Exception)): (.+)$', text, re.MULTILINE)
+    return found[-1] if found else None
+
+
 def list_runs():
     active = running_name()
     runs = []
@@ -59,7 +83,14 @@ def list_runs():
         status = manifest.get('status', 'unknown')
         if status == 'running' and run.parent.name != active:
             status = 'interrupted'  # 서버 밖에서 중단되어 running으로 남은 실행
-        runs.append({'name': run.parent.name, 'status': status, 'started_at': manifest.get('started_at')})
+        settings = manifest.get('settings', {})
+        runs.append({
+            'name': run.parent.name, 'status': status, 'started_at': manifest.get('started_at'),
+            'mode': 'explore' if 3 in settings.get('tasks', []) else 'topics',
+            'candidates': settings.get('topic_number_list'),
+            'documents': manifest.get('document_count'), 'empty_documents': manifest.get('empty_document_count'),
+            'error': failure_reason(run.parent) if status == 'failed' else None,
+        })
     return runs
 
 
@@ -155,6 +186,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(HTTPStatus.OK, list_files())
         if path == '/api/runs':
             return self.reply(HTTPStatus.OK, list_runs())
+        if path.startswith('/api/sheets/'):
+            name = path[len('/api/sheets/'):]
+            if name not in list_files()['xlsx']:
+                return self.error(HTTPStatus.NOT_FOUND, '파일이 없습니다.')
+            try:
+                return self.reply(HTTPStatus.OK, list_sheets(INPUT / name))
+            except Exception:  # 손상·암호화 파일은 openpyxl이 여러 종류의 예외를 낸다.
+                return self.error(HTTPStatus.BAD_REQUEST, UNREADABLE)
         match = re.fullmatch(r'/api/runs/([\w-]+)/log', path)
         if match:
             log = OUTPUT / match.group(1) / 'run.log'
@@ -171,7 +210,11 @@ class Handler(BaseHTTPRequestHandler):
             if target is None or not target.is_file():
                 return self.error(HTTPStatus.NOT_FOUND, '파일이 없습니다.')
             kind = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
-            return self.reply(HTTPStatus.OK, target.read_bytes(), kind)
+            body = target.read_bytes()
+            if target.suffix.lower() == '.csv':
+                # 엑셀에서 한글이 깨지지 않도록 내려받는 사본에만 BOM을 붙인다. 저장된 파일은 그대로다.
+                body, kind = b'\xef\xbb\xbf' + body, 'text/csv; charset=utf-8'
+            return self.reply(HTTPStatus.OK, body, kind)
         self.error(HTTPStatus.NOT_FOUND, '없는 주소입니다.')
 
     def do_POST(self):
@@ -204,6 +247,12 @@ class Handler(BaseHTTPRequestHandler):
             if target.exists():  # 사용자 데이터는 덮어쓰지 않는다.
                 return self.error(HTTPStatus.CONFLICT, 'input/에 같은 이름의 파일이 있습니다. 이름을 바꿔 올리세요.')
             target.write_bytes(body)
+            if target.suffix.lower() == '.xlsx':
+                try:
+                    list_sheets(target)
+                except Exception:  # 방금 올린 사본만 지워 같은 이름으로 다시 올릴 수 있게 한다.
+                    target.unlink()
+                    return self.error(HTTPStatus.BAD_REQUEST, UNREADABLE)
             return self.reply(HTTPStatus.OK, {'name': name})
         self.error(HTTPStatus.NOT_FOUND, '없는 주소입니다.')
 

@@ -5,71 +5,94 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LDA 토픽 분석</title>
 <style>
-  body { font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  :root { color-scheme: light dark; --line: #d5d5d5; --muted: #666; --accent: #1a56c4; --bad: #b00020; --good: #0a7a2f; }
+  @media (prefers-color-scheme: dark) { :root { --line: #444; --muted: #aaa; --accent: #3d74d6; --bad: #ff7a8a; --good: #5fd38a; } }
+  body { font: 15px/1.55 system-ui, "Malgun Gothic", sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin: 0 0 .4rem; } h3 { font-size: 1rem; margin: 1.2rem 0 .3rem; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; padding: 1rem; }
+  fieldset:disabled { opacity: .45; }
   label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
   input, select, button { font: inherit; padding: .35rem .5rem; }
   input[type=text], input[type=number], select { width: 100%; box-sizing: border-box; }
-  .row { display: flex; gap: 1rem; } .row > * { flex: 1; }
-  .hint { color: #666; font-size: .85rem; }
-  button { cursor: pointer; } button.primary { background: #1a56c4; color: #fff; border: 0; border-radius: 4px; padding: .5rem 1rem; margin-top: 1rem; }
-  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid #ddd; }
-  pre { background: #f5f5f5; padding: .6rem; max-height: 18rem; overflow: auto; white-space: pre-wrap; }
-  #message { color: #b00020; min-height: 1.4rem; }
-  .status-succeeded { color: #0a7a2f; } .status-failed, .status-interrupted { color: #b00020; }
-  @media (prefers-color-scheme: dark) { body { background: #181818; color: #e6e6e6; } pre { background: #262626; } td, th { border-color: #444; } .hint { color: #aaa; } }
+  .choice { font-weight: 400; display: flex; gap: .5rem; align-items: baseline; }
+  .row { display: flex; gap: 1rem; flex-wrap: wrap; } .row > * { flex: 1 1 14rem; min-width: 0; }
+  .hint { color: var(--muted); font-size: .87rem; margin: .2rem 0; }
+  button { cursor: pointer; } button:disabled { cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .55rem 1.2rem; margin-top: 1rem; }
+  button.primary:disabled { opacity: .5; }
+  .bad { color: var(--bad); } .good { color: var(--good); }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  pre { background: rgba(128,128,128,.12); padding: .6rem; max-height: 16rem; overflow: auto; white-space: pre-wrap; }
+  img { display: block; margin: .5rem 0; max-width: min(100%, 540px); background: #fff; border: 1px solid var(--line); border-radius: 4px; }
 </style>
 </head>
 <body>
 <h1>LDA 토픽 분석</h1>
-<p class="hint">이 화면은 내 컴퓨터에서만 동작하며 파일을 외부로 보내지 않습니다. 파일은 프로젝트의 <code>input/</code>, 결과는 <code>output/</code>에 저장됩니다.</p>
+<p class="hint">엑셀에 담긴 글들이 어떤 주제로 나뉘는지 찾아 줍니다. 내 컴퓨터에서만 동작하며 파일을 외부로 보내지 않습니다.<br>
+순서: 파일 올리기 → 분석할 열 고르기 → <b>토픽 수 탐색</b>으로 후보 비교 → 고른 수로 <b>최종 모델</b> 만들기</p>
+<p id="offline" class="bad" role="alert" hidden>분석 서버에 연결할 수 없습니다. start.bat(또는 python app/server.py)을 다시 실행한 뒤 새로고침하세요.</p>
 
-<h2>1. 파일 준비</h2>
-<label for="upload">XLSX 또는 불용어 TXT 올리기 (input/ 폴더에 복사됩니다)</label>
-<input id="upload" type="file" accept=".xlsx,.txt">
+<fieldset>
+  <h2>1. 엑셀 파일 올리기</h2>
+  <p class="hint">한 행에 글 하나, 첫 행에는 열 이름이 있는 <code>.xlsx</code> 파일이 필요합니다. 연습하려면 <code>test/input/data.xlsx</code>를 올려 보세요.</p>
+  <input id="upload" type="file" accept=".xlsx">
+  <div id="upload-message" class="bad" role="alert"></div>
+  <label for="input">분석할 파일</label><select id="input"></select>
+</fieldset>
 
-<h2>2. 분석 설정</h2>
-<div class="row">
-  <div><label for="input">원본 XLSX</label><select id="input"></select></div>
-  <div><label for="stopwords">불용어 파일 (선택)</label><select id="stopwords"></select></div>
-</div>
-<div class="row">
-  <div><label for="sheet">원문 시트 이름</label><input id="sheet" type="text" placeholder="비우면 첫 시트"></div>
-  <div><label for="text_column">본문 열 이름</label><input id="text_column" type="text" value="article"></div>
-</div>
-<div class="row">
-  <div><label for="min_word_count">저빈도 단어 제거 기준</label><input id="min_word_count" type="number" min="0" value="10"><span class="hint">이 값 이하로 등장한 단어를 제거합니다.</span></div>
-  <div><label for="seed">시드</label><input id="seed" type="number" min="0" value="4190"></div>
-</div>
-<label for="mode">실행 방식</label>
-<select id="mode">
-  <option value="explore">토픽 수 탐색 (빈도와 후보별 지표 비교)</option>
-  <option value="topics">최종 모델 생성 (토픽 수 지정)</option>
-</select>
-<div class="row">
-  <div><label for="topics" id="topics-label">비교할 토픽 수 후보 (쉼표로 구분)</label><input id="topics" type="text" value="3, 4, 5"></div>
-  <div id="repeat-box" hidden><label for="repeat">모델 반복 횟수</label><input id="repeat" type="number" min="1" value="2"></div>
-</div>
-<div id="date-box" hidden>
-  <label for="date_column">날짜 열 이름 (선택)</label><input id="date_column" type="text" placeholder="예: date">
-  <span class="hint">입력하면 모델별로 토픽 증감(Hot/Cold)을 함께 분석합니다.</span>
-</div>
-<label for="name">결과 폴더 이름</label>
-<input id="name" type="text" placeholder="예: sample-explore">
-<span class="hint">output/ 아래 새 폴더로 만들어지며, 같은 이름이 있으면 실행하지 않습니다.</span>
-<br><button class="primary" id="start">분석 시작</button>
-<div id="message" role="alert"></div>
+<fieldset id="step-data" disabled>
+  <h2>2. 분석할 열 고르기</h2>
+  <div class="row">
+    <div><label for="sheet">시트</label><select id="sheet"></select></div>
+    <div><label for="text_column">본문 열 (분석할 글)</label><select id="text_column"></select></div>
+  </div>
+  <label for="stopwords">불용어 파일 (선택)</label><select id="stopwords"></select>
+  <p class="hint">분석에서 뺄 단어 목록입니다. 한 줄에 단어 하나씩 적은 <code>.txt</code> 파일을 올립니다.</p>
+  <input id="upload-stopwords" type="file" accept=".txt" aria-label="불용어 TXT 올리기">
+</fieldset>
 
-<h2>3. 실행 기록과 결과</h2>
-<table><thead><tr><th>결과 폴더</th><th>상태</th><th>시작 시각</th><th></th></tr></thead><tbody id="runs"></tbody></table>
-<h2 id="log-title" hidden>실행 로그</h2>
-<pre id="log" hidden></pre>
-<ul id="files" hidden></ul>
+<fieldset id="step-run" disabled>
+  <h2>3. 실행하기</h2>
+  <label class="choice"><input type="radio" name="mode" value="explore" checked> <span><b>토픽 수 탐색</b> — 처음이라면 여기부터. 몇 개의 주제로 나누면 좋을지 비교합니다.</span></label>
+  <label class="choice"><input type="radio" name="mode" value="topics"> <span><b>최종 모델 만들기</b> — 토픽 수를 정했다면 주제별 단어와 문서 분류를 만듭니다.</span></label>
+
+  <label for="topics" id="topics-label"></label><input id="topics" type="text" inputmode="numeric">
+  <div id="date-box" hidden>
+    <label for="date_column">날짜 열 (선택)</label><select id="date_column"></select>
+    <p class="hint">고르면 시간에 따라 늘거나 줄어든 주제(Hot/Cold)도 분석합니다.</p>
+  </div>
+
+  <details>
+    <summary>고급 설정 (보통은 그대로 둡니다)</summary>
+    <div class="row">
+      <div><label for="min_word_count">드문 단어 제거 기준</label><input id="min_word_count" type="number" min="0" value="10"><p class="hint">전체에서 이 횟수 이하로 나온 단어를 뺍니다. 글이 적으면 낮추세요.</p></div>
+      <div><label for="seed">시드</label><input id="seed" type="number" min="0" value="4190"><p class="hint">같은 값이면 같은 조건으로 다시 계산합니다.</p></div>
+      <div id="repeat-box" hidden><label for="repeat">모델 반복 횟수</label><input id="repeat" type="number" min="1" value="2"><p class="hint">시드를 바꿔 여러 번 만들어 결과가 안정적인지 비교합니다.</p></div>
+    </div>
+  </details>
+
+  <label for="name">결과 이름</label><input id="name" type="text" maxlength="60">
+  <p class="hint"><code>output/</code> 아래에 이 이름의 새 폴더가 생깁니다. 띄어쓰기와 기호는 <code>-</code>로 바뀝니다.</p>
+  <button class="primary" id="start">분석 시작</button>
+  <div id="message" class="bad" role="alert"></div>
+</fieldset>
+
+<fieldset id="step-result">
+  <h2>4. 결과 확인</h2>
+  <p id="no-runs" class="hint">아직 실행한 분석이 없습니다.</p>
+  <table id="run-table" hidden><thead><tr><th>결과 이름</th><th>상태</th><th></th></tr></thead><tbody id="runs"></tbody></table>
+  <div id="detail" hidden>
+    <h3 id="detail-title"></h3>
+    <p id="detail-summary" aria-live="polite"></p>
+    <div id="detail-results"></div>
+    <details id="log-box"><summary>실행 로그</summary><pre id="log"></pre></details>
+  </div>
+</fieldset>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const labels = { running: '실행 중', succeeded: '완료', failed: '실패', interrupted: '중단됨', unknown: '알 수 없음' };
-let selected = null;
+let sheets = [], runs = [], selected = null, shown = '', listed = '', nameEdited = false;
 
 async function api(path, options) {
   const response = await fetch(path, options);
@@ -78,101 +101,262 @@ async function api(path, options) {
   return data;
 }
 const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const mode = () => document.querySelector('input[name=mode]:checked').value;
+const el = (tag, text, className) => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
+const button = (text, handler) => { const b = el('button', text); b.type = 'button'; b.onclick = handler; return b; };
 
-function fill(select, names, empty) {
-  const previous = select.value;
-  select.replaceChildren(...(empty ? [new Option('사용 안 함 (Kiwi 기본 불용어)', '')] : []), ...names.map((n) => new Option(n, n)));
-  if (names.includes(previous)) select.value = previous;
+function fill(select, names, empty, preferred) {
+  const wanted = [preferred, select.value].find((v) => v && names.includes(v));
+  select.replaceChildren(...(empty === undefined ? [] : [new Option(empty, '')]), ...names.map((n) => new Option(n, n)));
+  if (wanted) select.value = wanted;
 }
 
-async function loadFiles() {
+async function loadFiles(preferred = {}) {
   const files = await api('/api/files');
-  fill($('input'), files.xlsx, false);
-  fill($('stopwords'), files.stopwords, true);
+  fill($('input'), files.xlsx, files.xlsx.length ? undefined : '올린 파일이 없습니다', preferred.input);
+  fill($('stopwords'), files.stopwords, '사용 안 함 (기본 불용어만)', preferred.stopwords);
+  await loadSheets();
+}
+
+async function loadSheets() {
+  sheets = [];
+  $('upload-message').textContent = '';
+  if ($('input').value) {
+    try { sheets = await api('/api/sheets/' + encodeURIComponent($('input').value)); }
+    catch (error) { $('upload-message').textContent = error.message; }
+  }
+  fill($('sheet'), sheets.map((s) => s.name));
+  loadColumns();
+}
+
+function loadColumns() {
+  const columns = (sheets.find((s) => s.name === $('sheet').value) || { columns: [] }).columns;
+  fill($('text_column'), columns, '열을 선택하세요', columns.includes($('text_column').value) ? undefined : 'article');
+  fill($('date_column'), columns, '사용 안 함');
+  refresh();
+}
+
+function suggestName() {
+  if (nameEdited) return;
+  const now = new Date(), two = (n) => String(n).padStart(2, '0');
+  $('name').value = `${mode() === 'explore' ? '탐색' : '모델'}-${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+}
+
+// 앞 단계를 마쳐야 다음 단계가 열린다. 시작할 수 없으면 이유를 보여 준다.
+function refresh() {
+  $('step-data').disabled = !sheets.length;
+  $('step-run').disabled = !sheets.length || !$('text_column').value;
+  const running = runs.find((r) => r.status === 'running');
+  $('start').disabled = Boolean(running);
+  $('start').textContent = running ? `‘${running.name}’ 분석이 끝나면 시작할 수 있습니다` : '분석 시작';
+}
+
+function setMode(value) {
+  document.querySelector(`input[name=mode][value=${value}]`).checked = true;
+  const explore = value === 'explore';
+  $('repeat-box').hidden = explore;
+  $('date-box').hidden = explore;
+  $('topics-label').textContent = explore ? '비교할 토픽 수 후보 (쉼표로 구분)' : '토픽 수 (주제 개수)';
+  $('topics').value = explore ? '3, 4, 5' : '3';
+  $('message').textContent = '';
+  suggestName();
+}
+
+// 탐색할 때 쓴 설정을 그대로 불러와 최종 모델 단계로 넘어간다.
+async function useCandidate(name, count) {
+  const saved = JSON.parse(localStorage.getItem('run:' + name) || 'null');
+  if (saved) {
+    await loadFiles(saved);
+    $('sheet').value = saved.sheet; loadColumns();
+    for (const key of ['text_column', 'min_word_count', 'seed']) $(key).value = saved[key];
+    refresh();
+  }
+  nameEdited = false;
+  setMode('topics');
+  $('topics').value = count;
+  $('message').textContent = saved ? '' : '파일과 열이 탐색 때와 같은지 확인한 뒤 시작하세요.';
+  $('step-run').scrollIntoView({ behavior: 'smooth' });
 }
 
 async function loadRuns() {
-  const runs = await api('/api/runs');
-  const body = $('runs');
-  body.replaceChildren();
-  for (const run of runs) {
-    const row = body.insertRow();
-    row.insertCell().textContent = run.name;
-    const status = row.insertCell();
-    status.textContent = labels[run.status] || run.status;
-    status.className = 'status-' + run.status;
-    row.insertCell().textContent = run.started_at ? new Date(run.started_at).toLocaleString() : '';
-    const actions = row.insertCell();
-    const add = (text, handler) => { const b = document.createElement('button'); b.textContent = text; b.onclick = handler; actions.append(b, ' '); };
-    add('로그', () => { selected = run.name; loadLog(); });
-    if (run.status === 'running') add('중지', async () => { await post(`/api/runs/${run.name}/stop`, {}).catch(() => {}); loadRuns(); });
-    if (run.status === 'succeeded') add('결과 파일', () => showResults(run.name));
+  runs = await api('/api/runs');
+  refresh();
+  $('no-runs').hidden = runs.length > 0;
+  $('run-table').hidden = !runs.length;
+  // 바뀐 것이 없으면 다시 그리지 않아 누르던 버튼이 사라지지 않게 한다.
+  if (JSON.stringify(runs) !== listed) {
+    listed = JSON.stringify(runs);
+    $('runs').replaceChildren(...runs.map((run) => {
+      const row = el('tr');
+      row.append(el('td', run.name), el('td', labels[run.status] || run.status,
+        run.status === 'succeeded' ? 'good' : ['failed', 'interrupted'].includes(run.status) ? 'bad' : ''));
+      const actions = el('td');
+      actions.append(button('보기', () => show(run.name)));
+      if (run.status === 'running') actions.append(' ', button('중지', async () => {
+        if (!confirm(`‘${run.name}’ 분석을 중지할까요?`)) return;
+        await post(`/api/runs/${run.name}/stop`, {}).catch(() => {});
+        loadRuns();
+      }));
+      row.append(actions);
+      return row;
+    }));
   }
+  if (!selected && runs.some((r) => r.status === 'running')) selected = runs.find((r) => r.status === 'running').name;
+  await renderDetail();
 }
 
-async function showResults(name) {
-  const files = await api(`/api/runs/${name}/files`);
-  $('log-title').hidden = false; $('log').hidden = true;
-  $('log-title').textContent = `결과 파일: ${name}`;
-  const list = $('files');
-  list.hidden = false;
-  list.replaceChildren(...files.map((file) => {
-    const item = document.createElement('li'), link = document.createElement('a');
-    link.href = '/output/' + file.split('/').map(encodeURIComponent).join('/');
-    link.target = '_blank'; link.textContent = file.split('/').slice(1).join('/');
-    item.append(link);
-    return item;
-  }));
-  selected = null;
+function show(name) {
+  selected = name; shown = '';
+  renderDetail().then(() => $('detail').scrollIntoView({ behavior: 'smooth' }));
 }
 
-async function loadLog() {
-  if (!selected) return;
-  const text = await (await fetch(`/api/runs/${selected}/log`)).text();
-  $('files').hidden = true;
-  $('log-title').hidden = false; $('log').hidden = false;
-  $('log-title').textContent = `실행 로그: ${selected}`;
-  $('log').textContent = text || '(로그가 아직 없습니다)';
+async function renderDetail() {
+  const run = runs.find((r) => r.name === selected);
+  $('detail').hidden = !run;
+  if (!run) return;
+  $('detail-title').textContent = `${run.name} · ${labels[run.status] || run.status}`;
+  const log = await (await fetch(`/api/runs/${run.name}/log`)).text();
+  const pre = $('log'), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 5;
+  if (pre.textContent !== log) { pre.textContent = log; if (atEnd) pre.scrollTop = pre.scrollHeight; }
+
+  const summary = $('detail-summary');
+  summary.className = '';
+  if (run.status === 'running') {
+    const minutes = Math.floor((Date.now() - new Date(run.started_at)) / 60000);
+    const step = [...log.matchAll(/작업 진행: \d+\/\d+ 시작 - (.+)/g)].pop();
+    summary.textContent = `분석 중입니다 (${minutes}분 경과${step ? `, 지금 단계: ${step[1]}` : ''}). 글이 많으면 오래 걸립니다. 이 창을 닫아도 계속되지만, 서버를 실행한 터미널 창은 닫지 마세요.`;
+  } else if (run.status === 'failed') {
+    summary.className = 'bad';
+    summary.textContent = `실패: ${run.error || '아래 실행 로그를 확인하세요.'}` +
+      (run.error && run.error.includes('단어가 없습니다') ? ' 고급 설정에서 ‘드문 단어 제거 기준’을 낮춰 다시 실행해 보세요.' : '');
+  } else if (run.status === 'succeeded') {
+    summary.textContent = `문서 ${run.documents}건을 분석했습니다.` +
+      (run.empty_documents ? ` 이 중 ${run.empty_documents}건은 남은 단어가 없어 해석에서 제외해야 합니다.` : '');
+  } else {
+    summary.textContent = '분석이 끝나기 전에 멈췄습니다. 같은 설정으로 새로 실행하세요.';
+  }
+
+  const key = `${run.name}:${run.status}`;
+  if (shown === key) return;
+  shown = key;
+  $('log-box').open = run.status === 'failed';
+  const box = $('detail-results');
+  box.replaceChildren();
+  if (run.status === 'succeeded') await renderResults(run, box);
 }
 
-$('mode').onchange = () => {
-  const explore = $('mode').value === 'explore';
-  $('repeat-box').hidden = explore;
-  $('date-box').hidden = explore;
-  $('topics-label').textContent = explore ? '비교할 토픽 수 후보 (쉼표로 구분)' : '최종 모델의 토픽 수';
-  $('topics').value = explore ? '3, 4, 5' : '3';
-};
+async function renderResults(run, box) {
+  const files = await api(`/api/runs/${run.name}/files`);
+  const url = (file) => '/output/' + file.split('/').map(encodeURIComponent).join('/');
+  const short = (file) => file.split('/').slice(2).join('/');
+  const used = new Set();
+  const section = (title, hint) => { box.append(el('h3', title)); if (hint) box.append(el('p', hint, 'hint')); };
+  const link = (list, path, text, download) => {
+    const file = files.find((f) => short(f) === path);
+    if (!file) return;
+    used.add(file);
+    const item = el('li'), a = el('a', text);
+    a.href = url(file);
+    if (download) a.download = path.replaceAll('/', '_'); else a.target = '_blank';
+    item.append(a); list.append(item);
+  };
+  const image = (path, alt) => {
+    const file = files.find((f) => short(f) === path);
+    if (!file) return;
+    used.add(file);
+    const img = el('img'); img.src = url(file); img.alt = alt; box.append(img);
+  };
 
-$('upload').onchange = async (event) => {
-  const file = event.target.files[0];
+  if (run.mode === 'explore') {
+    section('후보별 지표', 'Coherence는 한 주제의 단어들이 얼마나 함께 어울리는지 보여 주며 높을수록 좋은 편입니다. Perplexity 그래프의 값은 모델이 글을 설명하는 정도로, 역시 높은 쪽이 좋은 편입니다. 지표는 참고용이니, 후보 몇 개를 최종 모델로 만들어 직접 읽어 보고 정하세요.');
+    image('lda__coherence_value.png', '토픽 수별 Coherence 그래프');
+    image('lda__perplexity_value.png', '토픽 수별 Perplexity 그래프');
+    const next = el('p', '다음 단계: ');
+    for (const k of run.candidates || []) next.append(button(`토픽 ${k}개로 최종 모델 만들기`, () => useCandidate(run.name, k)), ' ');
+    box.append(next);
+    section('자주 나온 단어', '의미 없는 단어가 크게 보이면 불용어에 추가하고 다시 탐색하세요.');
+    image('word_cloud.png', '단어 구름');
+    const list = el('ul'); box.append(list);
+    link(list, 'frequency_analysis.csv', '단어 빈도표 내려받기 (CSV)', true);
+    link(list, 'lda__explore_topic_number.csv', '후보별 지표표 내려받기 (CSV)', true);
+  } else {
+    const models = files.map(short).filter((f) => /^lda_k_\d+_rd_\d+\.html$/.test(f)).map((f) => f.slice(0, -5));
+    models.forEach((model, index) => {
+      section(`모델 ${index + 1} (시드 ${model.split('_rd_')[1]})`, index ? '' : '주제 지도에서 원을 누르면 그 주제의 단어가 보입니다. 지도는 주제 번호를 1부터, CSV와 그래프는 0부터 셉니다(지도의 1번 = topic0). 모델마다 주제 번호는 달라질 수 있습니다.');
+      const list = el('ul'); box.append(list);
+      link(list, `${model}.html`, '주제 지도 열기');
+      link(list, `${model}.csv`, '주제별 주요 단어 (CSV)', true);
+      link(list, `${model}_topic_table.csv`, '문서별 주제 비중 (CSV)', true);
+      if (!index && files.some((f) => short(f) === `${model}/hot_and_cold.png`)) box.append(el('p', 'Hot/Cold 그래프에는 통계적으로 늘거나(Hot, 실선) 줄어든(Cold, 점선) 주제만 그립니다. 해당 주제가 없으면 없다고 표시합니다.', 'hint'));
+      image(`${model}/hot_and_cold.png`, 'Hot/Cold 추세 그래프');
+      const trend = el('ul'); box.append(trend);
+      link(trend, `${model}/hot_and_cold.csv`, '주제별 증감 검정 결과 (CSV)', true);
+      link(trend, `${model}/time_and_theta.csv`, '날짜별 주제 비중 (CSV)', true);
+    });
+  }
+  const rest = files.filter((f) => !used.has(f) && !short(f).startsWith('assets/'));
+  const details = el('details'), list = el('ul');
+  details.append(el('summary', '기타 파일'), list);
+  for (const file of rest) link(list, short(file), short(file), file.endsWith('.csv'));
+  if (rest.length) box.append(details);
+  box.append(el('p', `모든 파일은 프로젝트의 output/${run.name}/ 폴더에 있습니다.`, 'hint'));
+}
+
+async function upload(input, key) {
+  const file = input.files[0];
   if (!file) return;
-  $('message').textContent = '';
+  $('upload-message').textContent = '';
   try {
-    await api('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
-    await loadFiles();
-  } catch (error) { $('message').textContent = error.message; }
-  event.target.value = '';
-};
+    const { name } = await api('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
+    await loadFiles({ [key]: name });
+  } catch (error) { $('upload-message').textContent = error.message; if (key === 'stopwords') alert(error.message); }
+  input.value = '';
+}
+
+$('upload').onchange = () => upload($('upload'), 'input');
+$('upload-stopwords').onchange = () => upload($('upload-stopwords'), 'stopwords');
+$('input').onchange = loadSheets;
+$('sheet').onchange = loadColumns;
+$('text_column').onchange = refresh;
+$('name').oninput = () => { nameEdited = true; };
+for (const radio of document.querySelectorAll('input[name=mode]')) radio.onchange = () => setMode(radio.value);
 
 $('start').onclick = async () => {
   $('message').textContent = '';
-  const explore = $('mode').value === 'explore';
+  const explore = mode() === 'explore';
   const topics = $('topics').value.split(/[,\s]+/).filter(Boolean).map(Number);
+  if (!topics.length || topics.some((k) => !Number.isInteger(k) || k < 2) || (!explore && topics.length > 1)) {
+    $('message').textContent = explore ? '토픽 수 후보는 2 이상의 정수를 쉼표로 구분해 입력하세요. 예: 3, 4, 5' : '토픽 수는 2 이상의 정수 하나만 입력하세요.';
+    return;
+  }
+  if (!nameEdited) suggestName();
+  const name = $('name').value.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+  $('name').value = name;
+  const options = {
+    name, input: $('input').value, stopwords: $('stopwords').value,
+    sheet: $('sheet').value, text_column: $('text_column').value,
+    min_word_count: Number($('min_word_count').value), seed: Number($('seed').value),
+    mode: mode(), topics: explore ? topics : topics[0], repeat: Number($('repeat').value),
+    date_column: explore ? '' : $('date_column').value,
+  };
+  $('start').disabled = true;
   try {
-    const result = await post('/api/runs', {
-      name: $('name').value.trim(), input: $('input').value, stopwords: $('stopwords').value,
-      sheet: $('sheet').value.trim(), text_column: $('text_column').value.trim(),
-      min_word_count: Number($('min_word_count').value), seed: Number($('seed').value),
-      mode: $('mode').value, topics: explore ? topics : topics[0], repeat: Number($('repeat').value),
-      date_column: $('date_column').value.trim(),
-    });
-    selected = result.name;
-    await loadRuns(); await loadLog();
-  } catch (error) { $('message').textContent = error.message; }
+    const result = await post('/api/runs', options);
+    localStorage.setItem('run:' + result.name, JSON.stringify(options));
+    nameEdited = false; suggestName();
+    await loadRuns();
+    show(result.name);
+  } catch (error) { $('message').textContent = error.message; refresh(); }
 };
 
-loadFiles(); loadRuns();
-setInterval(() => { loadRuns(); loadLog(); }, 3000);
+async function poll() {
+  try { await loadRuns(); $('offline').hidden = true; } catch { $('offline').hidden = false; }
+  setTimeout(poll, 3000);
+}
+
+setMode('explore');
+loadFiles().catch(() => { $('offline').hidden = false; });
+poll();
 </script>
 </body>
 </html>
