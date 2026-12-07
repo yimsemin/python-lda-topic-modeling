@@ -36,8 +36,9 @@ class LocalAnalysisSmokeTest(unittest.TestCase):
     def test_sample_exploration_and_fit(self):
         source = SAMPLE / 'data.xlsx'
         original = source.read_bytes()
-        explore = self.workspace / 'explore'
-        fit = self.workspace / 'fit'
+        # 웹 UI의 기본 결과 이름이 한글이므로 한글 경로에서 확인한다.
+        explore = self.workspace / '탐색-결과'
+        fit = self.workspace / '모델-결과'
         stopwords = ('--stopwords', str(SAMPLE / 'stopwordlist.txt'))
         self.run_local(source, explore, *stopwords, '--explore', '3', '4')
         self.run_local(source, fit, *stopwords, '--topics', '3', '--date-column', 'date')

@@ -178,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         # 단순 요청이 아닌 Content-Type만 받아 다른 사이트의 폼 전송(CSRF)을 막는다.
         if not self.allowed():
             return self.error(HTTPStatus.FORBIDDEN, '허용되지 않은 주소입니다.')
-        path = urlparse(self.path).path
+        path = unquote(urlparse(self.path).path)
         length = int(self.headers.get('Content-Length') or 0)
         kind = self.headers.get('Content-Type', '').split(';')[0]
         if length > MAX_UPLOAD:

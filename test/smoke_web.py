@@ -43,5 +43,13 @@ class WebSmokeTest(unittest.TestCase):
         self.assertIn('error', json.loads(body))
 
 
+    def test_stop_with_korean_name(self):
+        stopped = []
+        original, server.stop_run = server.stop_run, lambda name: stopped.append(name) or True
+        self.addCleanup(setattr, server, 'stop_run', original)
+        self.request('/api/runs/%ED%95%9C%EA%B8%80/stop', b'{}', {'Content-Type': 'application/json'})
+        self.assertEqual(stopped, ['한글'])
+
+
 if __name__ == '__main__':
     unittest.main()
