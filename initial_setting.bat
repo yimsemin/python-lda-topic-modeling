@@ -47,7 +47,7 @@ call :prepare_project_folders || goto :fail
 
 echo.
 echo Initial setting completed.
-echo Run analysis with:
+echo Open the web UI with start.bat, or run analysis with:
 echo   .venv\Scripts\python.exe run_analysis.py
 call :print_summary
 goto :finish_success

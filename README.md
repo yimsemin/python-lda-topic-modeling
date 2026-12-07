@@ -1,11 +1,19 @@
 # python-lda-topic-modeling
 
-한국어 토픽모델링(Topic Modeling)을 위한 Python 코드입니다. 모델링에는 [Gensim](https://github.com/RaRe-Technologies/gensim)을, 한국어 텍스트 처리에는 [kiwipiepy](https://github.com/bab2min/kiwipiepy)를 사용합니다.
+한국어 토픽모델링(Topic Modeling)을 위한 Python 코드입니다. 모델링에는 [Gensim](https://github.com/piskvorky/gensim)을, 한국어 텍스트 처리에는 [kiwipiepy](https://github.com/bab2min/kiwipiepy)를 사용합니다.
 또한 워드클라우드 한글 렌더링을 위해 `font/NanumGothic.ttf`를 포함하며, 라이선스 전문은 `font/OFL.txt`를 참조합니다.
+
+> **유지보수 상태: 안정(stable).** 새 기능은 추가하지 않으며 버그, 보안, 실행환경 호환성 문제만 고칩니다. 핵심 라이브러리인 Gensim도 [stable maintenance mode](https://github.com/piskvorky/gensim#readme)입니다.
 
 코드는 [MIT 라이선스](LICENSE)를 따릅니다. 글꼴과 설치되는 패키지에는 각자의 라이선스가 적용됩니다.
 
-`run_analysis.py`의 `_setting()`으로 실행을 설정할 수 있습니다. 한국어 XLSX의 주제를 탐색하고 입력을 보존하려면 [로컬 CLI](#원본을-보존하는-로컬-cli)를 사용하세요.
+실행 방법은 세 가지입니다.
+
+| 방법 | 알맞은 경우 |
+| --- | --- |
+| [로컬 웹 UI](#로컬-웹-ui) | 코드를 수정하지 않고 화면에서 분석 |
+| [로컬 CLI](#원본을-보존하는-로컬-cli) | 명령어·에이전트로 자동 실행, 원본 보존 |
+| [`run_analysis.py`](#3-run_analysispy-실행) | `_setting()`을 고쳐 단계와 설정을 세밀하게 조정 |
 
 ## 1. 실행환경
 
@@ -71,7 +79,7 @@ python run_analysis.py
 
 `run_analysis.py`의 `_setting()`에서 입력, 출력, 전처리, 토픽 수 탐색, 최종 모델, 캐시 설정을 한 번에 관리합니다.
 
-터미널에서는 보통 `run_analysis.py`를 실행합니다. `_setting()`에는 실행에 필요한 설정값이 모여 있고, `tasks`에 적힌 번호에 따라 `preprocessing.py`, `frequency_analysis.py`, `lda_explore_topic_number.py`, `lda.py`, `lda_hot_and_cold.py`의 기능이 차례대로 실행됩니다.
+`tasks`에 적힌 번호에 따라 `preprocessing.py`, `frequency_analysis.py`, `lda_explore_topic_number.py`, `lda.py`, `lda_hot_and_cold.py`의 기능이 차례대로 실행됩니다.
 
 `tasks`에는 실행할 작업 번호를 순서대로 넣습니다.
 
@@ -99,11 +107,7 @@ python run_analysis.py
 | `num_topics` | 최종 모델을 만들 때 사용할 토픽 수입니다. |
 | `reuse_saved_corpus`, `reuse_saved_model` | 이전 실행 결과를 재사용할지 정합니다. 입력이나 전처리 기준을 바꿨다면 `False`로 두거나 기존 결과 폴더를 비웁니다. |
 
-가상환경을 활성화했다면 아래처럼 실행합니다.
-
-```bash
-python run_analysis.py
-```
+설정한 뒤 [가상환경 내 코드 실행](#가상환경-내-코드-실행)의 명령으로 실행합니다.
 
 ### 원본을 보존하는 로컬 CLI
 
@@ -114,12 +118,25 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input/stopwordlist.txt --output output/sample-fit --topics 3
 ```
 
+- 토픽 수 탐색은 지표와 빈도를 확인하는 단계입니다. 여러 후보를 깊게 비교하려면 후보별로 `--topics`를 실행하고 대표 문서를 읽어 보세요.
 - 첫 원문 시트와 `article` 열이 기본값입니다. `--sheet`와 `--text-column`으로 바꿀 수 있습니다. `--stopwords`를 생략하면 Kiwi 기본 불용어를 사용합니다. 빈 행이 많거나 문서가 짧으면 `--min-word-count`와 불용어를 조정해 새 폴더에서 재실행하세요.
 - `--topics`는 기본적으로 시드 4190과 4191로 모델 두 개를 생성합니다. `--seed`, `--repeat`으로 조정합니다. 토픽 번호는 시드마다 달라질 수 있으므로, 상위 단어와 대표 문서가 비슷한 토픽끼리 비교합니다.
 - `working.xlsx`에 전처리 시트가 추가됩니다. `run.json`은 입력·불용어의 SHA-256, 실행 설정·코드·의존성 및 상태를 기록합니다. 실행마다 사전·코퍼스·모델을 새로 만듭니다. 결과 폴더가 이미 있으면 실행을 거절합니다. `failed`나 `running` 상태가 남으면 로그를 확인하고 새 폴더에서 재시도하세요.
 - `results/`에 기존 형식의 CSV·그래프·모델이 생성됩니다. 최종 HTML과 `results/assets/`는 함께 보관하세요. `documents.csv`의 `topic_table_index`를 각 `*_topic_table.csv`의 첫 열과 연결하면 원문 시트와 엑셀 행 번호를 찾을 수 있습니다. 문서 ID는 원본 파일 내용·시트·행을 조합하므로 같은 파일을 그대로 재실행할 때 유지됩니다. `has_tokens=False`인 행은 빈 문서의 위치를 보존하며 토픽 해석과 대표 사례에서 제외하세요.
 - `--topics`에 `--date-column date`를 더하면 모델별로 Hot/Cold 시계열 분석을 실행해 `results/lda_k_{토픽수}_rd_{시드}/`에 `time_and_theta.csv`, `hot_and_cold.csv`, `hot_and_cold.png`를 저장합니다. 날짜 열은 원문 시트에 있어야 합니다. 단어가 남지 않은 문서와 날짜를 해석할 수 없는 문서는 회귀분석에서 제외합니다. 날짜와 토픽 비중의 관계는 기간별 표본 구성과 반복 관측의 영향을 받을 수 있습니다.
 - 결과 폴더에는 원문 복사본이 남습니다. 빈 문서 보고서와 `run.log`에도 원문 일부가 포함될 수 있으므로 원문과 같은 접근 범위로 보관하세요.
+
+### 에이전트·스크립트에서 사용하기
+
+자동화에는 `run_analysis_local.py`를 사용합니다. 코드를 수정할 필요가 없고, 입력 파일을 바꾸지 않습니다.
+
+1. 종료 코드를 확인합니다. `0`은 성공, `1`은 분석 실패(`run.log` 확인), `2`는 인자 오류나 이미 있는 결과 폴더입니다.
+2. `run.json`의 `status`가 `succeeded`인지, `empty_document_count`가 지나치게 크지 않은지 확인합니다.
+3. 탐색(`--explore`) 결과는 `results/frequency_analysis.csv`와 `results/lda__explore_topic_number.csv`를 읽습니다.
+4. 모델(`--topics`) 결과는 `results/lda_k_{토픽수}_rd_{시드}.csv`(토픽별 단어), `*_topic_table.csv`(문서별 분포), `documents.csv`(원문 행 매핑) 순서로 읽습니다.
+5. 토픽 수 선택과 토픽 이름 붙이기는 지표만으로 정하지 말고 대표 문서를 근거로 사용자에게 확인받습니다.
+
+옵션 전체는 `python run_analysis_local.py --help`로 확인합니다.
 
 ### 로컬 웹 UI
 
@@ -128,9 +145,7 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 - Windows: `initial_setting.bat` 실행 후 `start.bat`을 실행합니다.
 - macOS: 가상환경을 활성화하고 `python app/server.py`를 실행합니다.
 
-화면에서 XLSX와 불용어 TXT를 올리면 `input/`에 복사됩니다. 같은 이름의 파일은 덮어쓰지 않습니다. 설정을 입력해 시작하면 `output/<결과 폴더 이름>/`에 위 CLI와 같은 결과가 생성됩니다. 분석은 한 번에 하나만 실행하며 로그 확인, 중지, 결과 파일 열기를 지원합니다. 종료는 터미널에서 `Ctrl+C`입니다. 최종 모델 생성에서 날짜 열 이름을 입력하면 Hot/Cold 시계열 분석도 실행합니다.
-
-토픽 수 탐색은 지표와 빈도를 확인하는 단계입니다. 여러 후보를 깊게 비교하려면 후보별로 `--topics`를 실행하고 대표 문서를 읽어 보세요. 날짜와 토픽 비중의 관계는 기간별 표본 구성과 반복 관측의 영향을 받을 수 있습니다.
+화면의 순서대로 XLSX를 올리고, 분석할 열을 고르고, 토픽 수 탐색 결과에서 후보를 눌러 최종 모델을 만듭니다. 올린 XLSX와 불용어 TXT는 `input/`에 복사됩니다. 같은 이름의 파일은 덮어쓰지 않습니다. 분석을 시작하면 `output/<결과 이름>/`에 위 CLI와 같은 결과가 생성됩니다. 분석은 한 번에 하나만 실행하며 로그 확인, 중지, 결과 그래프 보기와 파일 내려받기를 지원합니다. 화면에서 내려받는 CSV는 엑셀에서 한글이 깨지지 않도록 UTF-8 BOM을 붙이며, `output/`의 파일은 그대로입니다. 최종 모델 만들기에서 날짜 열을 고르면 Hot/Cold 시계열 분석도 실행합니다. 종료는 터미널에서 `Ctrl+C`입니다.
 
 ## 4. 권장 사용자 워크플로우
 
@@ -218,7 +233,7 @@ python run_analysis_local.py --input test/input/data.xlsx --stopwords test/input
 uv pip compile requirements.in --universal --python-version 3.13 --no-annotate -o requirements.txt
 ```
 
-설치가 끝나면 전처리와 모델 생성, 로컬 CLI의 원본 보존·문서 매핑·실패 후 재시도를 스모크 테스트로 확인할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
+설치가 끝나면 스모크 테스트로 분석, 로컬 CLI, 웹 서버의 주요 동작을 확인할 수 있습니다. 가상환경을 활성화한 상태에서 실행합니다. `input/`과 `output/`은 사용하지 않습니다.
 
 ```bash
 python -m unittest discover -s test -p "smoke*.py" -v
