@@ -52,6 +52,7 @@
 - 별도 지시가 없으면 변경 범위에 맞춘 최소 검증만 수행한다.
 - 스모크 테스트는 `.venv/bin/python -m unittest discover -s test -p "smoke*.py"`(Windows는 `.venv\Scripts\python.exe`)로 실행한다. 의존성을 올렸을 때는 `test/input/`의 샘플로 `run_analysis.py` 전체 작업(1~5)을 임시 폴더에서 실행해 확인한다.
 - Python은 `gensim`의 설치 파일이 지원하는 3.13을 쓴다. `gensim`이 3.14 이상을 지원하면 `.python-version`, README의 설치 안내와 `requirements.txt` 생성 명령의 버전을 함께 올린다(CI는 `.python-version`을 읽는다).
+- 일반 변경은 로컬에서 검증한다. 설치·호환성을 두 OS에서 다시 확인해야 하는 경우에만 GitHub Actions의 `CI`를 수동 실행한다.
 - 위 의존성 확인 외의 긴 전체 파이프라인 실행은 사용자가 직접 확인할 수 있도록 남기고, AI는 문법 확인이나 좁은 범위의 스모크 테스트를 우선한다.
 - 실행하지 못했거나 확인하지 못한 부분은 완료 보고에 적는다.
 
@@ -61,12 +62,12 @@
 - 코드만 봐도 알 수 있는 설명형 주석은 추가하지 않는다.
 - 기존 주석의 언어와 톤을 따른다.
 
-<!-- ysm-baseline:start rev=2270854182 -->
+<!-- ysm-baseline:start rev=3062316474 -->
 ## 공통 작업 규칙
 
 이 구역은 [`ysm-skills` 프로젝트 적용 표준](https://github.com/yimsemin/ysm-skills/blob/main/baseline/project-standard.md)에 따라 갱신한다. 프로젝트 고유 규칙과 채택한 [조건부 기준](https://github.com/yimsemin/ysm-skills/blob/main/baseline/conditional-rules.md)은 관리 구역 밖에 둔다.
 
-- Git 훅은 `core.hooksPath=.githooks`로 활성화한다. 커밋 메시지와 PR 제목·본문에는 기여자와 봇 모두 AI 표식·트레일러를 넣지 않는다. PR이 필요한 보호 브랜치에서는 GitHub 기여 검사를 필수로 둔다.
+- Git 훅은 `core.hooksPath=.githooks`로 활성화한다. 커밋 메시지와 PR 제목·본문에는 기여자와 봇 모두 AI 표식·트레일러를 넣지 않는다.
 - 저장소 내부 작업 브랜치는 `feat/`, `fix/`, `docs/`, `chore/`, `ci/` 뒤에 kebab-case를 권장한다. 커밋·PR 제목은 `<type>(<선택 scope>): <요약>` 형식을 따른다.
 - `main`과 `develop`은 PR로 갱신한다. `main`의 첫 커밋과 쓰기 권한자가 한 명인 저장소의 직행 선언은 예외다. 보호 브랜치와 태그의 강제 변경은 팀의 승인과 [표준에 명시된 보호 절차](https://github.com/yimsemin/ysm-skills/blob/main/baseline/project-standard.md#git-예외와-프로젝트별-설정)를 따른다.
 - Dependabot이 지원하는 의존성 또는 외부 GitHub Actions를 실제로 사용하는 활성 저장소에는 Dependabot을 설정한다. Dependabot PR은 유지관리자가 검토 후 승인해 병합하고 작업 브랜치를 정리한다. 자동 병합은 금지한다.
